@@ -10,6 +10,7 @@ import io.ktor.server.routing.routing
 import kotlinx.serialization.json.Json
 
 fun main() {
+    DatabaseFactory.init()
     embeddedServer(Netty, port = 8080, host = "0.0.0.0", module = Application::module).start(wait = true)
 }
 
@@ -18,10 +19,17 @@ fun Application.module() {
         json(Json {
             ignoreUnknownKeys = true
             prettyPrint = true
+            encodeDefaults = true
         })
     }
-    val repo = UserRepository()
+    val userRepo = UserRepository()
+    val exerciseRepo = ExerciseRepo()
+    val planRepo = PlanRepo()
+    val sessionRepo = SessionRepo()
     routing {
-        authRoutes(repo)
+        authRoutes(userRepo)
+        exerciseRoutes(exerciseRepo, userRepo)
+        planRoutes(planRepo, userRepo)
+        sessionRoutes(sessionRepo, userRepo)
     }
 }

@@ -1,0 +1,10 @@
+# Gradle
+build/
+.gradle/
+bin/
+
+# Baza danych (SQLite, generowana przy starcie)
+*.db
+
+# IDE
+.idea/
