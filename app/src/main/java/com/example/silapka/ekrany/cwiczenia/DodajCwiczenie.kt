@@ -52,7 +52,7 @@ fun DodajCwiczenie(viewModel: DodajCwiczenieViewModel, wstecz: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("←", color = Kolory.Tekst, fontSize = 24.sp,
                 modifier = Modifier.clickable { wstecz() }.padding(end = 16.dp))
-            Text("Dodaj ćwiczenie", color = Kolory.Tekst, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Własne ćwiczenie", color = Kolory.Tekst, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(28.dp))
 

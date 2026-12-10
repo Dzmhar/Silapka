@@ -86,6 +86,7 @@ db.execute("INSERT INTO trening(id_uzytkownika,nazwa,rodzaj,data_rozpoczecia,sta
 try: db.execute("INSERT INTO trening(id_uzytkownika,nazwa,rodzaj,data_rozpoczecia,status) VALUES (2,'b','SILA','2026-12-10T10:00:00Z','W_TRAKCIE')"); check("UNIQUE: jeden aktywny trening", False)
 except sqlite3.Error as e: check("UNIQUE: jeden aktywny trening", True, f"({e})")
 db.rollback()
-s, _ = req("DELETE", "/uzytkownik", tok=T2); n = db.execute("select count(*) from cwiczenie where id_autora=2").fetchone()[0]
+ola_id = req("GET", "/uzytkownik", tok=T2)[1]["idUzytkownika"]
+s, _ = req("DELETE", "/uzytkownik", tok=T2); n = db.execute("select count(*) from cwiczenie where id_autora=?", (ola_id,)).fetchone()[0]
 check("usunięcie konta kasuje dane zależne (kaskada)", s == 204 and n == 0)
 print("\nWYNIK:", "WSZYSTKO OK" if ok else "SĄ BŁĘDY")
