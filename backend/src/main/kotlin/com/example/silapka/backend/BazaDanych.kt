@@ -5,7 +5,9 @@ import java.sql.Connection
 import java.sql.DriverManager
 import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.insert
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.selectAll
+import org.jetbrains.exposed.sql.update
 import org.jetbrains.exposed.sql.transactions.TransactionManager
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.slf4j.LoggerFactory
@@ -63,37 +65,82 @@ object BazaDanych {
     }
 }
 
-// Wbudowana baza ćwiczeń (id_autora = NULL), dodawana przy pierwszym starcie.
+// Wbudowana biblioteka ćwiczeń (id_autora = NULL) – widoczna dla wszystkich użytkowników.
 object CwiczeniaStartowe {
+    // (nazwa, partia mięśniowa, sprzęt)
     private val lista = listOf(
-        Triple("Wyciskanie leżąc", "klatka", "sztanga"),
-        Triple("Wyciskanie hantli na skosie", "klatka", "hantle"),
-        Triple("Rozpiętki na maszynie", "klatka", "maszyna"),
-        Triple("Pompki na poręczach", "klatka", "masa ciała"),
-        Triple("Martwy ciąg", "plecy", "sztanga"),
-        Triple("Wiosłowanie sztangą", "plecy", "sztanga"),
-        Triple("Ściąganie drążka wyciągu górnego", "plecy", "maszyna"),
-        Triple("Podciąganie na drążku", "plecy", "masa ciała"),
-        Triple("Przysiad ze sztangą", "nogi", "sztanga"),
-        Triple("Przysiad bułgarski", "nogi", "hantle"),
-        Triple("Wypychanie na suwnicy", "nogi", "maszyna"),
-        Triple("Uginanie nóg leżąc", "nogi", "maszyna"),
-        Triple("Wspięcia na palce stojąc", "nogi", "maszyna"),
-        Triple("Wyciskanie żołnierskie (OHP)", "barki", "sztanga"),
-        Triple("Wznosy hantli bokiem", "barki", "hantle"),
-        Triple("Face pull na wyciągu", "barki", "wyciąg"),
-        Triple("Uginanie ramion ze sztangą", "ramiona", "sztanga"),
-        Triple("Wyciskanie francuskie", "ramiona", "sztanga"),
-        Triple("Uginanie hantla z koncentracją", "ramiona", "hantle"),
-        Triple("Plank", "brzuch", "masa ciała")
+        // Klatka
+        Triple("Wyciskanie leżąc", "Klatka", "Sztanga"),
+        Triple("Wyciskanie hantli na skosie", "Klatka", "Hantle"),
+        Triple("Wyciskanie hantli leżąc", "Klatka", "Hantle"),
+        Triple("Wyciskanie sztangi na skosie", "Klatka", "Sztanga"),
+        Triple("Rozpiętki na maszynie", "Klatka", "Maszyna"),
+        Triple("Rozpiętki z hantlami", "Klatka", "Hantle"),
+        Triple("Pompki", "Klatka", "Masa ciała"),
+        Triple("Pompki na poręczach", "Klatka", "Masa ciała"),
+        // Plecy
+        Triple("Martwy ciąg", "Plecy", "Sztanga"),
+        Triple("Podciąganie na drążku", "Plecy", "Drążek"),
+        Triple("Podciąganie nachwytem", "Plecy", "Drążek"),
+        Triple("Wiosłowanie sztangą", "Plecy", "Sztanga"),
+        Triple("Wiosłowanie hantlą", "Plecy", "Hantle"),
+        Triple("Ściąganie drążka wyciągu górnego", "Plecy", "Wyciąg"),
+        Triple("Wiosłowanie na wyciągu siedząc", "Plecy", "Wyciąg"),
+        // Nogi
+        Triple("Przysiad ze sztangą", "Nogi", "Sztanga"),
+        Triple("Przysiad bułgarski", "Nogi", "Hantle"),
+        Triple("Wypychanie na suwnicy", "Nogi", "Maszyna"),
+        Triple("Uginanie nóg leżąc", "Nogi", "Maszyna"),
+        Triple("Prostowanie nóg na maszynie", "Nogi", "Maszyna"),
+        Triple("Wykroki z hantlami", "Nogi", "Hantle"),
+        Triple("Martwy ciąg rumuński", "Nogi", "Sztanga"),
+        Triple("Wspięcia na palce stojąc", "Nogi", "Maszyna"),
+        // Barki
+        Triple("Wyciskanie żołnierskie (OHP)", "Barki", "Sztanga"),
+        Triple("Wyciskanie hantli nad głowę", "Barki", "Hantle"),
+        Triple("Wznosy hantli bokiem", "Barki", "Hantle"),
+        Triple("Face pull na wyciągu", "Barki", "Wyciąg"),
+        Triple("Odwrotne rozpiętki", "Barki", "Hantle"),
+        // Biceps
+        Triple("Uginanie ramion ze sztangą", "Biceps", "Sztanga"),
+        Triple("Uginanie ramion z hantlami", "Biceps", "Hantle"),
+        Triple("Uginanie młotkowe", "Biceps", "Hantle"),
+        Triple("Uginanie hantla z koncentracją", "Biceps", "Hantle"),
+        // Triceps
+        Triple("Wyciskanie francuskie", "Triceps", "Sztanga"),
+        Triple("Prostowanie ramion na wyciągu", "Triceps", "Wyciąg"),
+        Triple("Wyciskanie wąskim chwytem", "Triceps", "Sztanga"),
+        Triple("Prostowanie ramion z hantlą za głową", "Triceps", "Hantle"),
+        // Brzuch
+        Triple("Plank", "Brzuch", "Masa ciała"),
+        Triple("Allahy", "Brzuch", "Wyciąg"),
+        Triple("Unoszenie nóg w zwisie", "Brzuch", "Drążek"),
+        Triple("Spięcia brzucha", "Brzuch", "Masa ciała"),
+        // Kardio
+        Triple("Bieg na bieżni", "Kardio", "Bieżnia"),
+        Triple("Rower stacjonarny", "Kardio", "Rower"),
+        Triple("Wioślarz", "Kardio", "Ergometr"),
+        Triple("Orbitrek", "Kardio", "Orbitrek"),
+        Triple("Skakanka", "Kardio", "Skakanka")
     )
 
+    // Wywoływane przy każdym starcie. Gdy nie ma ćwiczeń globalnych, dodaje całą bibliotekę.
+    // Gdy już są (np. stara baza z 20 ćwiczeniami), uzupełnia brakujące po nazwie
+    // i ujednolica partię/sprzęt – nic nie kasujemy, więc historia treningów zostaje.
     fun dodajJesliPusto() = transaction {
-        if (CwiczenieTabela.selectAll().empty()) {
-            for ((nazwa, partia, sprzet) in lista) {
+        val globalne = CwiczenieTabela.selectAll().where { CwiczenieTabela.idAutora.isNull() }
+            .associate { it[CwiczenieTabela.nazwa] to it[CwiczenieTabela.id].value }
+        for ((nazwa, partia, sprzet) in lista) {
+            val id = globalne[nazwa]
+            if (id == null) {
                 CwiczenieTabela.insert {
                     it[idAutora] = null
                     it[CwiczenieTabela.nazwa] = nazwa
+                    it[partiaMiesniowa] = partia
+                    it[CwiczenieTabela.sprzet] = sprzet
+                }
+            } else {
+                CwiczenieTabela.update({ CwiczenieTabela.id eq id }) {
                     it[partiaMiesniowa] = partia
                     it[CwiczenieTabela.sprzet] = sprzet
                 }

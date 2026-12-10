@@ -19,18 +19,20 @@ data class StanEkranuGlownego(
     val uzytkownik: Uzytkownik? = null,
     val statystyki: Statystyki? = null,
     val ostatnieTreningi: List<Trening> = emptyList(),
+    val aktywnyTrening: Trening? = null,   // trening w trakcie (jeśli jest)
+    val startujeTrening: Boolean = false,
     val blad: String? = null
 )
+
+// wynik pobrania wszystkich danych ekranu głównego naraz
+private class Dane(val uzytkownik: Uzytkownik, val statystyki: Statystyki, val treningi: List<Trening>, val aktywny: Trening?)
 
 class EkranGlownyViewModel(private val token: String) : ViewModel() {
 
     private val _stan = MutableStateFlow(StanEkranuGlownego())
     val stan: StateFlow<StanEkranuGlownego> = _stan.asStateFlow()
 
-    // ładujemy dane od razu po utworzeniu (obrót ekranu NIE ładuje ich ponownie)
-    init {
-        odswiez()
-    }
+    // dane ładuje sam ekran przy wejściu (LaunchedEffect), dzięki temu po powrocie z treningu są świeże
 
     // pobieramy profil, statystyki i historię równolegle
     fun odswiez() {
@@ -40,12 +42,35 @@ class EkranGlownyViewModel(private val token: String) : ViewModel() {
                 val u = async { KlientApi.uzytkownik(token) }
                 val s = async { KlientApi.statystyki(token) }
                 val t = async { KlientApi.zakonczoneTreningi(token) }
-                Triple(u.await(), s.await(), t.await())
-            }.onSuccess { (u, s, t) ->
-                _stan.update { StanEkranuGlownego(ladowanie = false, uzytkownik = u, statystyki = s, ostatnieTreningi = t.take(3)) }
+                val a = async { KlientApi.aktywnyTrening(token) }
+                Dane(u.await(), s.await(), t.await(), a.await())
+            }.onSuccess { d ->
+                _stan.update {
+                    StanEkranuGlownego(
+                        ladowanie = false,
+                        uzytkownik = d.uzytkownik,
+                        statystyki = d.statystyki,
+                        ostatnieTreningi = d.treningi.take(3),
+                        aktywnyTrening = d.aktywny
+                    )
+                }
             }.onFailure { e ->
                 _stan.update { it.copy(ladowanie = false, blad = KlientApi.komunikat(e)) }
             }
+        }
+    }
+
+    // tworzymy nowy trening (W_TRAKCIE) i oddajemy jego id, żeby otworzyć ekran treningu
+    fun rozpocznijTrening(nazwa: String, rodzaj: String, poUtworzeniu: (Int) -> Unit) {
+        if (_stan.value.startujeTrening) return
+        _stan.update { it.copy(startujeTrening = true, blad = null) }
+        viewModelScope.launch {
+            runCatching { KlientApi.rozpocznijTrening(token, nazwa.trim(), rodzaj) }
+                .onSuccess { t ->
+                    _stan.update { it.copy(startujeTrening = false, aktywnyTrening = t) }
+                    poUtworzeniu(t.idTreningu)
+                }
+                .onFailure { e -> _stan.update { it.copy(startujeTrening = false, blad = KlientApi.komunikat(e)) } }
         }
     }
 }

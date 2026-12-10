@@ -22,6 +22,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.Color
+import com.example.silapka.ekrany.wspolne.Chip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,11 +53,16 @@ import java.util.Locale
 
 // Ekran główny (dashboard) wg makiety "Home dashboard" z README.
 @Composable
-fun EkranGlowny(viewModel: EkranGlownyViewModel, wyloguj: () -> Unit) {
+fun EkranGlowny(viewModel: EkranGlownyViewModel, wyloguj: () -> Unit, otworzTrening: (Int) -> Unit) {
     val stan by viewModel.stan.collectAsStateWithLifecycle()
     var info by remember { mutableStateOf<String?>(null) }
+    var pokazNowyTrening by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().background(Kolory.Tlo)) {
+    // przy każdym wejściu na ekran (też po powrocie z treningu) pobieramy świeże dane
+    LaunchedEffect(Unit) { viewModel.odswiez() }
+
+    Box(Modifier.fillMaxSize().background(Kolory.Tlo)) {
+    Column(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -76,6 +88,11 @@ fun EkranGlowny(viewModel: EkranGlownyViewModel, wyloguj: () -> Unit) {
                         modifier = Modifier.clickable { viewModel.odswiez() })
                 }
                 else -> stan.statystyki?.let { s ->
+                    // jest trening w trakcie -> karta z powrotem do niego
+                    stan.aktywnyTrening?.let { a ->
+                        KartaAktywnegoTreningu(a.nazwa) { otworzTrening(a.idTreningu) }
+                        Spacer(Modifier.height(12.dp))
+                    }
                     KartaSerii(s)
                     Spacer(Modifier.height(20.dp))
                     TwojTydzien(s)
@@ -92,6 +109,90 @@ fun EkranGlowny(viewModel: EkranGlownyViewModel, wyloguj: () -> Unit) {
         }
         // dolna nawigacja – reszta ekranów jeszcze nie istnieje, więc tylko pokazujemy info zamiast crasha
         DolnaNawigacja(naInny = { nazwa -> info = "Ekran \"$nazwa\" będzie w kolejnej wersji." })
+    }
+        // biały okrągły przycisk "+" nad dolną nawigacją -> ekran "Dodaj ćwiczenie"
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 20.dp, bottom = 76.dp)
+                .size(56.dp)
+                .background(Kolory.Tekst, CircleShape)
+                .clickable {
+                    // "+": jak trwa trening, wracamy do niego, a jak nie – pytamy o nowy
+                    val aktywny = stan.aktywnyTrening
+                    if (aktywny != null) otworzTrening(aktywny.idTreningu) else pokazNowyTrening = true
+                },
+            Alignment.Center
+        ) {
+            Text("+", color = Kolory.Tlo, fontSize = 30.sp)
+        }
+    }
+
+    if (pokazNowyTrening) {
+        DialogNowyTrening(
+            zajety = stan.startujeTrening,
+            zamknij = { pokazNowyTrening = false },
+            start = { nazwa, rodzaj ->
+                viewModel.rozpocznijTrening(nazwa, rodzaj) { id -> pokazNowyTrening = false; otworzTrening(id) }
+            }
+        )
+    }
+}
+
+// okienko "Nowy trening": nazwa (domyślnie "Trening dd.MM") i rodzaj
+@Composable
+private fun DialogNowyTrening(zajety: Boolean, zamknij: () -> Unit, start: (String, String) -> Unit) {
+    var nazwa by remember { mutableStateOf("Trening " + LocalDate.now().format(DateTimeFormatter.ofPattern("dd.MM"))) }
+    var rodzaj by remember { mutableStateOf("SILA") }
+    AlertDialog(
+        onDismissRequest = zamknij,
+        containerColor = Kolory.Karta,
+        title = { Text("Nowy trening", color = Kolory.Tekst) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = nazwa, onValueChange = { nazwa = it }, singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Kolory.Tekst, unfocusedBorderColor = Kolory.Ramka,
+                        focusedContainerColor = Kolory.KartaJasniejsza, unfocusedContainerColor = Kolory.KartaJasniejsza,
+                        cursorColor = Kolory.Tekst
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("SIŁA", rodzaj == "SILA", { rodzaj = "SILA" })
+                    Chip("HIPERTROFIA", rodzaj == "HIPERTROFIA", { rodzaj = "HIPERTROFIA" })
+                    Chip("KARDIO", rodzaj == "KARDIO", { rodzaj = "KARDIO" })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { start(nazwa.ifBlank { "Trening" }, rodzaj) }, enabled = !zajety) {
+                Text("Start", color = Kolory.Tekst, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = { TextButton(onClick = zamknij) { Text("Anuluj", color = Kolory.TekstSzary) } }
+    )
+}
+
+// karta "Trening w trakcie – wróć"
+@Composable
+private fun KartaAktywnegoTreningu(nazwa: String, wroc: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .background(Kolory.Tekst, RoundedCornerShape(16.dp))
+            .clickable { wroc() }
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Trening w trakcie – wróć", color = Kolory.Tlo, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(nazwa, color = Color(0xFF444444), fontSize = 12.sp, maxLines = 1)
+        }
+        Text("→", color = Kolory.Tlo, fontSize = 22.sp)
     }
 }
 

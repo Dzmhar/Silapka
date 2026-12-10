@@ -28,7 +28,9 @@ _, r2 = req("POST", "/auth/rejestracja", dict(email="ola@test.pl", haslo="tajne1
 _, c2 = req("POST", "/cwiczenia", dict(nazwa="Tajne ćwiczenie Oli", partiaMiesniowa="nogi", sprzet="gumy"), T2)
 _, c1 = req("POST", "/cwiczenia", dict(nazwa="Moje ćwiczenie", partiaMiesniowa="klatka", sprzet="hantle"), T)
 _, l1 = req("GET", "/cwiczenia", tok=T); _, l2 = req("GET", "/cwiczenia", tok=T2)
-check("widoczność ćwiczeń (20 wbudowanych + własne)", len(l1) == 21 and len(l2) == 21 and c2["idCwiczenia"] not in [c["idCwiczenia"] for c in l1], f"{len(l1)}/{len(l2)}")
+globalne = [c for c in l1 if not c["wlasne"]]
+check("widoczność ćwiczeń (biblioteka globalna + tylko własne)", len(globalne) >= 40 and len(l1) == len(globalne) + 1 and len(l2) == len(globalne) + 1 and c2["idCwiczenia"] not in [c["idCwiczenia"] for c in l1] and c1["idCwiczenia"] not in [c["idCwiczenia"] for c in l2], f"{len(globalne)} globalnych; {len(l1)}/{len(l2)}")
+check("biblioteka ma wszystkie partie", {"Klatka", "Plecy", "Nogi", "Barki", "Biceps", "Triceps", "Brzuch", "Kardio"} <= {c["partiaMiesniowa"] for c in globalne})
 el = lambda cid, n, a, b, **k: dict(idCwiczenia=cid, liczbaSerii=n, powtorzeniaMin=a, powtorzeniaMax=b, **k)
 check("plan z cudzym ćwiczeniem 404", req("POST", "/plany", dict(nazwa="X", rodzaj="SILA", elementy=[el(c2["idCwiczenia"], 3, 8, 10)]), T)[0] == 404)
 check("plan min>max 400", req("POST", "/plany", dict(nazwa="X", rodzaj="SILA", elementy=[el(1, 3, 10, 8)]), T)[0] == 400)
@@ -84,6 +86,7 @@ db.execute("INSERT INTO trening(id_uzytkownika,nazwa,rodzaj,data_rozpoczecia,sta
 try: db.execute("INSERT INTO trening(id_uzytkownika,nazwa,rodzaj,data_rozpoczecia,status) VALUES (2,'b','SILA','2026-12-10T10:00:00Z','W_TRAKCIE')"); check("UNIQUE: jeden aktywny trening", False)
 except sqlite3.Error as e: check("UNIQUE: jeden aktywny trening", True, f"({e})")
 db.rollback()
-s, _ = req("DELETE", "/uzytkownik", tok=T2); n = db.execute("select count(*) from cwiczenie where id_autora=2").fetchone()[0]
+ola_id = req("GET", "/uzytkownik", tok=T2)[1]["idUzytkownika"]
+s, _ = req("DELETE", "/uzytkownik", tok=T2); n = db.execute("select count(*) from cwiczenie where id_autora=?", (ola_id,)).fetchone()[0]
 check("usunięcie konta kasuje dane zależne (kaskada)", s == 204 and n == 0)
 print("\nWYNIK:", "WSZYSTKO OK" if ok else "SĄ BŁĘDY")
