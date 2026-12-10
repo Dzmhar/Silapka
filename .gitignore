@@ -1,0 +1,13 @@
+# Gradle / Android
+build/
+.gradle/
+.kotlin/
+local.properties
+
+# IDE
+.idea/
+*.iml
+
+# Wyjścia budowania
+*.apk
+*.aab

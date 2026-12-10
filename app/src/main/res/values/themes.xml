@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CIEMNY, monochromatyczny motyw (zgodnie z README projektu). -->
+    <style name="Theme.Silapka" parent="android:Theme.Material.NoActionBar" />
+</resources>
