@@ -31,3 +31,9 @@ dependencies {
 application {
     mainClass.set("com.example.silapka.backend.SerwerKt")
 }
+
+// ustawiamy Javę 21 dla Javy i Kotlina, żeby build działał też na nowszym JDK (np. 23)
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
