@@ -53,6 +53,55 @@ Aplikacja wykorzystuje minimalistyczny, monochromatyczny system wizualny, które
 
 ---
 
+## Jak uruchomić
+
+### 1. Backend (Ktor + SQLite)
+```bash
+cd backend
+./gradlew run          # Windows: gradlew.bat run
+```
+Serwer wstaje na porcie **8080** na wszystkich interfejsach. Baza to plik `backend/silapka.db` (albo ścieżka ze zmiennej `SILAPKA_DB`).
+
+> **Nowa baza:** schemat jest zgodny z dokumentem `Silapka_Model_Danych_Aktualny.docx`. Jeżeli serwer znajdzie stary plik `silapka.db` (stary model z tabelą `users`), sam go usunie i założy bazę od nowa. **Stare konta testowe znikają – załóż konto jeszcze raz w aplikacji.**
+
+### 2. Aplikacja (Android Studio)
+Jedyna linijka do zmiany to adres serwera w `app/src/main/java/com/example/silapka/siec/Konfiguracja.kt`:
+```kotlin
+const val ADRES_SERWERA = "http://192.168.0.155:8080"
+```
+- telefon: IP laptopa z backendem w tej samej sieci Wi-Fi (`ipconfig` → IPv4),
+- emulator: `http://10.0.2.2:8080`.
+
+### 3. Test API
+Przy działającym backendzie (na świeżej bazie): `python3 backend/testy/test_api.py <ścieżka do pliku bazy>` – sprawdza rejestrację, klucze obce, CHECK-i, start treningu z planu, statystyki itd.
+
+## Model danych w kodzie
+
+Schemat SQL: `backend/src/main/resources/schemat.sql` (CREATE TABLE 1:1 z dokumentem), tabele Exposed: `Tabele.kt`. Klucze obce są włączone (`PRAGMA foreign_keys = ON`) na każdym połączeniu (`BazaDanych.kt`).
+
+| Dokument | Tabela w bazie | Klucze obce (ON DELETE) |
+|---|---|---|
+| 3.1 Użytkownik | `uzytkownik` | – |
+| 3.2 Pomiar masy ciała | `pomiar_masy_ciala` | `id_uzytkownika` → uzytkownik (CASCADE) |
+| 3.3 Ćwiczenie | `cwiczenie` | `id_autora` → uzytkownik, NULL = wbudowane (CASCADE) |
+| 3.4 Plan treningowy | `plan_treningowy` | `id_uzytkownika` → uzytkownik (CASCADE) |
+| 3.5 Element planu | `element_planu` | `id_planu` → plan (CASCADE), `id_cwiczenia` → cwiczenie (blokada) |
+| 3.7 Trening | `trening` | `id_uzytkownika` → uzytkownik (CASCADE), `id_planu` → plan (SET NULL) |
+| 3.8 Ćwiczenie w treningu | `cwiczenie_w_treningu` | `id_treningu` → trening (CASCADE), `id_cwiczenia` → cwiczenie (blokada) |
+| 3.9 Seria treningowa | `seria_treningowa` | `id_cwiczenia_w_treningu` → cwiczenie_w_treningu (CASCADE) |
+| *(techniczna, poza modelem)* | `tokeny` | token logowania → uzytkownik (CASCADE) |
+
+Reguły z rozdziału 5 (rejestracja z pierwszym pomiarem, widoczność ćwiczeń, jeden aktywny trening, start z planu kopiujący ćwiczenia i niepotwierdzone serie, zatwierdzanie serii, kardio z dystansem) są w repozytoriach (`UzytkownikRepo`, `CwiczenieRepo`, `PlanRepo`, `TreningRepo`) i dodatkowo jako CHECK/UNIQUE w bazie. Statystyki z rozdziału 6 liczy `Statystyki.kt` (endpoint `GET /api/statystyki`). Hasła: PBKDF2-HMAC-SHA256 z solą (`Hasla.kt`).
+
+### Struktura aplikacji (MVVM)
+- `siec/` – `Konfiguracja.kt` (adres serwera), `KlientApi.kt`, `ModeleApi.kt`
+- `SesjaViewModel.kt` – token zalogowanego użytkownika (przeżywa obrót ekranu)
+- `ekrany/logowanie/` – `EkranLogowania.kt` + `LogowanieViewModel.kt`
+- `ekrany/glowny/` – `EkranGlowny.kt` + `EkranGlownyViewModel.kt`
+- `motyw/MotywAplikacji.kt` – ciemny, monochromatyczny motyw
+
+---
+
 ## Informacje o projekcie
 
 **Nazwa:** Siłapka  
