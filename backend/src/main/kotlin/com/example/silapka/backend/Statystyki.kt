@@ -49,7 +49,7 @@ class Statystyki(private val treningi: TreningRepo, private val uzytkownicy: Uzy
         // masa: ostatni pomiar to aktualna masa; zmiana = najnowszy - najstarszy w tym tygodniu
         val pomiary = uzytkownicy.pomiary(idUzytkownika)
         val pomiaryTygodnia = pomiary.filter { Czas.zTekstu(it.dataPomiaru).atZone(strefa).toLocalDate() in poniedzialek..niedziela }
-        val zmianaMasy = if (pomiaryTygodnia.size >= 2) pomiaryTygodnia.last().masaKg - pomiaryTygodnia.first().masaKg else null
+        val zmianaMasy = if (pomiaryTygodnia.size >= 2) Math.round((pomiaryTygodnia.last().masaKg - pomiaryTygodnia.first().masaKg) * 100) / 100.0 else null
 
         // rekord: największy zatwierdzony ciężar w zakończonym treningu + data i powtórzenia z tej serii
         val rekordy = zakonczone
