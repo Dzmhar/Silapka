@@ -64,6 +64,10 @@ object KlientApi {
     suspend fun zakonczoneTreningi(token: String): List<Trening> =
         json.decodeFromString(zapytanie("GET", "/api/treningi?status=ZAKONCZONY", token = token))
 
+    // dodajemy prywatne ćwiczenie zalogowanego użytkownika
+    suspend fun dodajCwiczenie(token: String, dane: CwiczenieZadanie): Cwiczenie =
+        json.decodeFromString(zapytanie("POST", "/api/cwiczenia", json.encodeToString(dane), token))
+
     // zamieniamy wyjątek na zdanie, które da się pokazać użytkownikowi
     fun komunikat(blad: Throwable): String = when (blad) {
         is BladApi -> blad.message ?: "Błąd ${blad.kod}"

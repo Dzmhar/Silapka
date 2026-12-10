@@ -59,3 +59,7 @@ import kotlinx.serialization.Serializable
     val najdluzszaSeriaDni: Int,
     val masa: Masa
 )
+
+// ---- ćwiczenia (słownik) ----
+@Serializable data class CwiczenieZadanie(val nazwa: String, val partiaMiesniowa: String, val sprzet: String)
+@Serializable data class Cwiczenie(val idCwiczenia: Int, val nazwa: String, val partiaMiesniowa: String, val sprzet: String, val wlasne: Boolean = false)

@@ -46,11 +46,12 @@ import java.util.Locale
 
 // Ekran główny (dashboard) wg makiety "Home dashboard" z README.
 @Composable
-fun EkranGlowny(viewModel: EkranGlownyViewModel, wyloguj: () -> Unit) {
+fun EkranGlowny(viewModel: EkranGlownyViewModel, wyloguj: () -> Unit, otworzDodawanieCwiczenia: () -> Unit) {
     val stan by viewModel.stan.collectAsStateWithLifecycle()
     var info by remember { mutableStateOf<String?>(null) }
 
-    Column(Modifier.fillMaxSize().background(Kolory.Tlo)) {
+    Box(Modifier.fillMaxSize().background(Kolory.Tlo)) {
+    Column(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -92,6 +93,20 @@ fun EkranGlowny(viewModel: EkranGlownyViewModel, wyloguj: () -> Unit) {
         }
         // dolna nawigacja – reszta ekranów jeszcze nie istnieje, więc tylko pokazujemy info zamiast crasha
         DolnaNawigacja(naInny = { nazwa -> info = "Ekran \"$nazwa\" będzie w kolejnej wersji." })
+    }
+        // biały okrągły przycisk "+" nad dolną nawigacją -> ekran "Dodaj ćwiczenie"
+        Box(
+            Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 20.dp, bottom = 76.dp)
+                .size(56.dp)
+                .background(Kolory.Tekst, CircleShape)
+                .clickable { otworzDodawanieCwiczenia() },
+            Alignment.Center
+        ) {
+            Text("+", color = Kolory.Tlo, fontSize = 30.sp)
+        }
     }
 }
 

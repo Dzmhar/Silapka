@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 // Cały stan ekranu logowania/rejestracji w jednym obiekcie (UI tylko go wyświetla)
 data class StanLogowania(
     val rejestracja: Boolean = false,
+    val krok: Int = 1,   // krok rejestracji 1..3 (logowanie nie używa kroków)
     val email: String = "",
     val haslo: String = "",
     val nazwaUzytkownika: String = "",
@@ -37,20 +38,44 @@ class LogowanieViewModel : ViewModel() {
     fun zmienMase(v: String) = _stan.update { it.copy(masaKg = v.filter { c -> c.isDigit() || c == ',' || c == '.' }, blad = null) }
     fun zmienWzrost(v: String) = _stan.update { it.copy(wzrostCm = v.filter { c -> c.isDigit() }, blad = null) }
     fun przelaczHaslo() = _stan.update { it.copy(pokazHaslo = !it.pokazHaslo) }
-    fun przelaczTryb() = _stan.update { it.copy(rejestracja = !it.rejestracja, blad = null) }
+    // przełączanie logowanie <-> rejestracja – rejestracja zawsze zaczyna od kroku 1
+    fun przelaczTryb() = _stan.update { it.copy(rejestracja = !it.rejestracja, krok = 1, blad = null) }
 
-    // walidacja formularza – zwraca komunikat błędu albo null jak wszystko ok
+    // sprawdzamy pola aktualnego kroku rejestracji (komunikaty te same co wcześniej)
+    private fun sprawdzKrok(s: StanLogowania): String? = when (s.krok) {
+        1 -> when {
+            s.email.isBlank() -> "Podaj e-mail"
+            s.haslo.length < 6 -> "Hasło musi mieć co najmniej 6 znaków"
+            !s.email.contains("@") -> "Niepoprawny e-mail"
+            else -> null
+        }
+        2 -> if (s.nazwaUzytkownika.trim().length < 3) "Nazwa użytkownika musi mieć min. 3 znaki" else null
+        else -> {
+            // sprawdzamy czy waga i wzrost są dodatnie
+            val masa = s.masaKg.replace(',', '.').toDoubleOrNull()
+            val wzrost = s.wzrostCm.toIntOrNull()
+            when {
+                masa == null || masa <= 0 -> "Podaj poprawną masę ciała"
+                wzrost == null || wzrost <= 0 -> "Podaj poprawny wzrost"
+                else -> null
+            }
+        }
+    }
+
+    // przycisk "Dalej →": jak krok jest dobrze wypełniony, przechodzimy do następnego
+    fun dalej() {
+        val s = _stan.value
+        sprawdzKrok(s)?.let { blad -> _stan.update { it.copy(blad = blad) }; return }
+        _stan.update { it.copy(krok = (it.krok + 1).coerceAtMost(3), blad = null) }
+    }
+
+    // strzałka "←" na krokach 2–3: wracamy do poprzedniego kroku
+    fun wstecz() = _stan.update { it.copy(krok = (it.krok - 1).coerceAtLeast(1), blad = null) }
+
+    // walidacja logowania – zwraca komunikat błędu albo null jak wszystko ok
     private fun sprawdzFormularz(s: StanLogowania): String? {
-        if (s.email.isBlank()) return if (s.rejestracja) "Podaj e-mail" else "Podaj e-mail lub nazwę użytkownika"
+        if (s.email.isBlank()) return "Podaj e-mail lub nazwę użytkownika"
         if (s.haslo.length < 6) return "Hasło musi mieć co najmniej 6 znaków"
-        if (!s.rejestracja) return null
-        if (!s.email.contains("@")) return "Niepoprawny e-mail"
-        if (s.nazwaUzytkownika.trim().length < 3) return "Nazwa użytkownika musi mieć min. 3 znaki"
-        // sprawdzamy czy waga i wzrost są dodatnie
-        val masa = s.masaKg.replace(',', '.').toDoubleOrNull()
-        if (masa == null || masa <= 0) return "Podaj poprawną masę ciała"
-        val wzrost = s.wzrostCm.toIntOrNull()
-        if (wzrost == null || wzrost <= 0) return "Podaj poprawny wzrost"
         return null
     }
 
@@ -58,7 +83,8 @@ class LogowanieViewModel : ViewModel() {
     fun wyslij(poZalogowaniu: (String) -> Unit) {
         val s = _stan.value
         if (s.ladowanie) return
-        sprawdzFormularz(s)?.let { blad -> _stan.update { it.copy(blad = blad) }; return }
+        val bladFormularza = if (s.rejestracja) sprawdzKrok(s) else sprawdzFormularz(s)
+        bladFormularza?.let { blad -> _stan.update { it.copy(blad = blad) }; return }
 
         _stan.update { it.copy(ladowanie = true, blad = null) }
         viewModelScope.launch {
