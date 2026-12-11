@@ -111,5 +111,7 @@ Reguły z rozdziału 5 (rejestracja z pierwszym pomiarem, widoczność ćwiczeń
 **Język interfejsu:** Polski
 
 ---
+## View models
+https://github.com/Dzmhar/Silapka/blob/main/Silapka_ViewModele(1).docx
 
 *Projekt realizowany w ramach studiów, skupiający się na projektowaniu intuicyjnego interfejsu użytkownika oraz wygodnym monitorowaniu aktywności fizycznej.*
